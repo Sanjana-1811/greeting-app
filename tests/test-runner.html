@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Greeting App - Test Suite</title>
+  <style>
+    body { font-family: system-ui; padding: 2rem; max-width: 800px; margin: 0 auto; }
+    h1 { color: #333; }
+    .test { margin: 0.5rem 0; padding: 0.5rem; border-radius: 6px; }
+    .pass { background: #d4edda; color: #155724; }
+    .fail { background: #f8d7da; color: #721c24; }
+    .summary { margin-top: 2rem; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <h1>Greeting App - Test Suite</h1>
+  <div id="results"></div>
+  <div id="summary" class="summary"></div>
+
+  <script>
+    (async function () {
+      const results = document.getElementById('results');
+      const summary = document.getElementById('summary');
+      let passCount = 0;
+      let failCount = 0;
+
+      function addResult(name, passed, msg) {
+        if (passed) passCount++; else failCount++;
+        const div = document.createElement('div');
+        div.className = 'test ' + (passed ? 'pass' : 'fail');
+        div.textContent = (passed ? 'PASS: ' : 'FAIL: ') + name + (msg && !passed ? ' - ' + msg : '');
+        results.appendChild(div);
+      }
+
+      async function test(name, fn) {
+        try {
+          const result = await Promise.resolve(fn());
+          if (result === true || (result && result.pass)) {
+            addResult(name, true);
+            return true;
+          } else {
+            addResult(name, false, result || 'Assertion failed');
+            return false;
+          }
+        } catch (e) {
+          addResult(name, false, e.message);
+          return false;
+        }
+      }
+
+      // Load app in iframe
+      const iframe = document.createElement('iframe');
+      iframe.style.display = 'none';
+      iframe.src = '../index.html';
+      document.body.appendChild(iframe);
+
+      await new Promise(function (resolve) {
+        iframe.onload = resolve;
+      });
+
+      const doc = iframe.contentDocument;
+      const win = iframe.contentWindow;
+
+      await test('Label "Enter Your Name" is displayed', function () {
+        const labels = doc.querySelectorAll('label, .label');
+        for (let i = 0; i < labels.length; i++) {
+          if (labels[i].textContent.trim() === 'Enter Your Name') return true;
+        }
+        return false;
+      });
+
+      await test('Text input with placeholder "Type your name here" exists', function () {
+        const input = doc.getElementById('name-input');
+        if (!input) return false;
+        if (input.placeholder !== 'Type your name here') return 'Wrong placeholder: ' + input.placeholder;
+        return true;
+      });
+
+      await test('Button labeled "Greet" exists', function () {
+        const btn = doc.getElementById('greet-btn');
+        if (!btn) return false;
+        if (btn.textContent.trim() !== 'Greet') return 'Button text is: ' + btn.textContent;
+        return true;
+      });
+
+      await test('Greeting output displays "Hello [name]" when button clicked', function () {
+        const input = doc.getElementById('name-input');
+        const btn = doc.getElementById('greet-btn');
+        const output = doc.getElementById('greeting-output');
+        if (!input || !btn || !output) return false;
+        input.value = 'Alice';
+        btn.click();
+        const text = output.textContent.trim();
+        if (text !== 'Hello Alice') return 'Expected "Hello Alice", got: ' + text;
+        return true;
+      });
+
+      await test('Empty name shows "Hello Guest"', function () {
+        const input = doc.getElementById('name-input');
+        const btn = doc.getElementById('greet-btn');
+        const output = doc.getElementById('greeting-output');
+        input.value = '';
+        btn.click();
+        if (output.textContent.trim() !== 'Hello Guest') return 'Expected "Hello Guest", got: ' + output.textContent;
+        return true;
+      });
+
+      await test('Animation container exists', function () {
+        const container = doc.getElementById('animation-container');
+        return !!container;
+      });
+
+      await test('Click triggers animation (elements added to container)', function () {
+        const btn = doc.getElementById('greet-btn');
+        const container = doc.getElementById('animation-container');
+        btn.click();
+        return new Promise(function (resolve) {
+          setTimeout(function () {
+            resolve(container.children.length > 0);
+          }, 150);
+        });
+      });
+
+      await test('GreetingAnimations.runRandom is available', function () {
+        return typeof win.GreetingAnimations !== 'undefined' && typeof win.GreetingAnimations.runRandom === 'function';
+      });
+
+      await test('Animations clear properly (no overlap)', function () {
+        win.GreetingAnimations.clear();
+        const container = doc.getElementById('animation-container');
+        if (container.children.length !== 0) return 'Container not empty before test';
+        win.GreetingAnimations.runRandom();
+        return new Promise(function (resolve) {
+          setTimeout(function () {
+            const hasChildren = container.children.length > 0;
+            win.GreetingAnimations.clear();
+            const emptyAfter = container.children.length === 0;
+            resolve(hasChildren && emptyAfter);
+          }, 300);
+        });
+      });
+
+      summary.textContent = 'Total: ' + (passCount + failCount) + ' | Passed: ' + passCount + ' | Failed: ' + failCount;
+      summary.style.color = failCount === 0 ? '#155724' : '#721c24';
+    })();
+  </script>
+</body>
+</html>

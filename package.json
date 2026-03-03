@@ -1,0 +1,14 @@
+{
+  "name": "greeting-webapp",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Modern greeting web application with animations.",
+  "scripts": {
+    "dev": "live-server --port=3000 --open=index.html",
+    "serve": "live-server --port=3000 --no-browser"
+  },
+  "devDependencies": {
+    "live-server": "^1.2.2"
+  }
+}
+
